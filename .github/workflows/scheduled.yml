@@ -41,4 +41,5 @@ jobs:
           test "$TAP_NAME" = "$HOMEBREW_TAP_NAME"
           test "$TAP_PATH" = "$HOMEBREW_TAP_REPOSITORY"
           test "$(git -C "$TAP_PATH" rev-parse HEAD)" = "$GITHUB_SHA"
+          brew trust "--$KIND" "$TAP_NAME/$PACKAGE"
           brew fetch "--$KIND" --all-platforms --force "$TAP_NAME/$PACKAGE"
