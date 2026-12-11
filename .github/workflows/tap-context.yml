@@ -1,31 +1,25 @@
-name: Resolve tap context
+name: Resolve tap identity
 
 on:
   workflow_call:
     outputs:
-      owner:
-        value: ${{ jobs.resolve.outputs.owner }}
-      tap:
-        value: ${{ jobs.resolve.outputs.tap }}
-      packages:
-        value: ${{ jobs.resolve.outputs.packages }}
+      name:
+        value: ${{ jobs.resolve.outputs.name }}
+      path:
+        value: ${{ jobs.resolve.outputs.path }}
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   resolve:
     runs-on: ubuntu-latest
     outputs:
-      owner: ${{ steps.context.outputs.owner }}
-      tap: ${{ steps.context.outputs.tap }}
-      packages: ${{ steps.context.outputs.packages }}
+      name: ${{ steps.identity.outputs.name }}
+      path: ${{ steps.identity.outputs.path }}
     steps:
-      - name: Derive tap identity and package matrix
-        id: context
+      - name: Derive tap identity
+        id: identity
         shell: bash -euo pipefail {0}
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           repository="${GITHUB_REPOSITORY,,}"
           owner="${repository%%/*}"
@@ -38,16 +32,4 @@ jobs:
             echo "::error::Unsupported tap repository name"
             exit 1
           fi
-          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.tree.sha')"
-          packages="$(gh api "repos/$GITHUB_REPOSITORY/git/trees/$tree?recursive=1" | jq -ce '
-            if .truncated then error("Incomplete Git tree") else .tree end
-            | [ .[] | select(.type == "blob") | .path
-                | select(test("^(Casks|Formula)/([^/]+/)*[^/]+\\.rb$"))
-                | split("/")
-                | {kind: (if .[0] == "Casks" then "cask" else "formula" end),
-                   package: (.[-1] | sub("\\.rb$"; ""))} ]
-            | unique
-            | if length == 0 then error("No package definitions found") else . end
-            | {include: .}')"
-          printf 'owner=%s\ntap=%s\npackages=%s\n' "$owner" "$tap" "$packages" >> "$GITHUB_OUTPUT"
-          printf 'Tap: %s/%s\nPackages: %s\n' "$owner" "$tap" "$packages"
+          printf 'name=%s/%s\npath=%s/homebrew-%s\n' "$owner" "$tap" "$owner" "$tap" >> "$GITHUB_OUTPUT"

@@ -1,7 +1,7 @@
 name: Published package integrity
 on:
   push:
-    branches: [test/setup-homebrew-custom-tap-name]
+    branches: [chore/homebrew-ci-validation]
   workflow_dispatch:
 
 permissions:
@@ -13,33 +13,40 @@ defaults:
 
 jobs:
   tap-context:
-    if: github.event.repository.fork == true && github.ref == 'refs/heads/test/setup-homebrew-custom-tap-name'
+    if: github.event.repository.fork == true && github.ref == 'refs/heads/chore/homebrew-ci-validation'
     uses: ./.github/workflows/tap-context.yml
 
   integrity:
     needs: tap-context
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.tap-context.outputs.packages) }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
-      HOMEBREW_TAP_NAME: ${{ format('{0}/{1}', needs.tap-context.outputs.owner, needs.tap-context.outputs.tap) }}
-      HOMEBREW_TAP_REPOSITORY: ${{ format('/opt/homebrew/Library/Taps/{0}/homebrew-{1}', needs.tap-context.outputs.owner, needs.tap-context.outputs.tap) }}
+      HOMEBREW_TAP_NAME: ${{ needs.tap-context.outputs.name }}
+      HOMEBREW_TAP_REPOSITORY: ${{ format('/opt/homebrew/Library/Taps/{0}', needs.tap-context.outputs.path) }}
     steps:
       - name: Set up Homebrew
         id: homebrew
         uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
 
-      - name: Verify published download on all platforms
+      - name: Verify published downloads on all platforms
         env:
           TAP_NAME: ${{ steps.homebrew.outputs.tap-name }}
           TAP_PATH: ${{ steps.homebrew.outputs.repository-path }}
-          KIND: ${{ matrix.kind }}
-          PACKAGE: ${{ matrix.package }}
         run: |
           test "$TAP_NAME" = "$HOMEBREW_TAP_NAME"
-          test "$TAP_PATH" = "$HOMEBREW_TAP_REPOSITORY"
           test "$(git -C "$TAP_PATH" rev-parse HEAD)" = "$GITHUB_SHA"
-          brew trust "--$KIND" "$TAP_NAME/$PACKAGE"
-          brew fetch "--$KIND" --all-platforms --force "$TAP_NAME/$PACKAGE"
+          packages="$(git -C "$TAP_PATH" ls-files -- 'Casks/*.rb' 'Formula/*.rb')"
+          test -n "$packages"
+          failed=0
+          while IFS= read -r definition; do
+            case "$definition" in
+              Casks/*) kind=cask ;;
+              Formula/*) kind=formula ;;
+            esac
+            package="${definition##*/}"
+            package="$TAP_NAME/${package%.rb}"
+            if ! brew trust "--$kind" "$package" || ! brew fetch "--$kind" --all-platforms --force "$package"; then
+              failed=1
+            fi
+          done <<< "$packages"
+          exit "$failed"
