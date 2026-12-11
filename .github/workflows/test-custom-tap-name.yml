@@ -22,22 +22,20 @@ jobs:
       matrix:
         include:
           - os: macos-26
+            tap_repository: /opt/homebrew/Library/Taps/ottnorml/homebrew-fzn0x-tap
           - os: ubuntu-latest
+            tap_repository: /home/linuxbrew/.linuxbrew/Homebrew/Library/Taps/ottnorml/homebrew-fzn0x-tap
             container:
               image: ghcr.io/homebrew/brew:main
               options: --privileged
     runs-on: ${{ matrix.os }}
     container: ${{ fromJSON(toJSON(matrix.container)) }}
     timeout-minutes: 30
+    # Job environment is available before the action fixes container ACLs.
+    env:
+      HOMEBREW_TAP_NAME: ottnorml/fzn0x-tap
+      HOMEBREW_TAP_REPOSITORY: ${{ matrix.tap_repository }}
     steps:
-      - name: Set explicit tap identity
-        run: |
-          export PATH="/home/linuxbrew/.linuxbrew/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-          tap_name="ottnorml/fzn0x-tap"
-          tap_repo="$(brew --repo)/Library/Taps/ottnorml/homebrew-fzn0x-tap"
-          printf 'HOMEBREW_TAP_NAME=%s\nHOMEBREW_TAP_REPOSITORY=%s\n' "$tap_name" "$tap_repo" >> "$GITHUB_ENV"
-          printf 'Tap: %s\nPath: %s\n' "$tap_name" "$tap_repo"
-
       - name: Set up Homebrew using the unmodified action
         id: homebrew
         uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
