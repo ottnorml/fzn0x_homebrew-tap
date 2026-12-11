@@ -1,0 +1,65 @@
+name: Test setup-homebrew with custom fork name
+
+on:
+  push:
+    branches:
+      - test/setup-homebrew-custom-tap-name
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  custom-tap:
+    # This experiment must never run in the upstream repository.
+    if: github.repository == 'ottnorml/fzn0x_homebrew-tap' && github.ref == 'refs/heads/test/setup-homebrew-custom-tap-name'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+          - os: ubuntu-latest
+            container:
+              image: ghcr.io/homebrew/brew:main
+              options: --privileged
+    runs-on: ${{ matrix.os }}
+    container: ${{ fromJSON(toJSON(matrix.container)) }}
+    timeout-minutes: 30
+    steps:
+      - name: Set explicit tap identity
+        run: |
+          export PATH="/home/linuxbrew/.linuxbrew/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+          tap_name="ottnorml/fzn0x-tap"
+          tap_repo="$(brew --repo)/Library/Taps/ottnorml/homebrew-fzn0x-tap"
+          printf 'HOMEBREW_TAP_NAME=%s\nHOMEBREW_TAP_REPOSITORY=%s\n' "$tap_name" "$tap_repo" >> "$GITHUB_ENV"
+          printf 'Tap: %s\nPath: %s\n' "$tap_name" "$tap_repo"
+
+      - name: Set up Homebrew using the unmodified action
+        id: homebrew
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
+
+      - name: Assert tap identity, origin and exact checkout
+        env:
+          ACTION_TAP_NAME: ${{ steps.homebrew.outputs.tap-name }}
+          ACTION_REPOSITORY_PATH: ${{ steps.homebrew.outputs.repository-path }}
+        run: |
+          test "$ACTION_TAP_NAME" = "$HOMEBREW_TAP_NAME"
+          test "$ACTION_REPOSITORY_PATH" = "$HOMEBREW_TAP_REPOSITORY"
+          actual_repo="$(brew --repo "$ACTION_TAP_NAME")"
+          test "$(cd "$actual_repo" && pwd -P)" = "$(cd "$ACTION_REPOSITORY_PATH" && pwd -P)"
+          test "$(git -C "$actual_repo" rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C "$actual_repo" remote get-url origin)" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          test -f "$actual_repo/Casks/fastemu.rb"
+          test -f "$actual_repo/Formula/getman.rb"
+          brew --version
+          brew tap
+          git -C "$actual_repo" log -1 --oneline
+          echo "Custom tap identity and checkout verified."
+
+      - name: Check tap syntax with BrewTestBot
+        run: |
+          brew test-bot --only-tap-syntax --tap="$HOMEBREW_TAP_NAME"
