@@ -3,7 +3,6 @@
 class Getman < Formula
   desc "Open-source Postman alternative written in Rust"
   homepage "https://fzn0x.github.io/getman/"
-  version "0.4.2"
   license any_of: ["MIT", "GPL-3.0-or-later"]
 
   on_macos do

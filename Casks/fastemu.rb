@@ -8,7 +8,7 @@ cask "fastemu" do
   url "https://github.com/fzn0x/FastEmu/releases/download/v#{version}/fastemu-#{version}-macos-universal.dmg"
   name "FastEmu"
   desc "Java ME emulator that runs many games at once"
-  homepage "https://fastemu.functionx.dev"
+  homepage "https://fastemu.functionx.dev/"
 
   livecheck do
     url :url
