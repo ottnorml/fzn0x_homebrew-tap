@@ -1,7 +1,9 @@
 name: Published package integrity
 on:
   push:
-    branches: [chore/homebrew-ci-validation]
+  pull_request:
+  schedule:
+    - cron: "35 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -13,7 +15,12 @@ defaults:
 
 jobs:
   tap-context:
-    if: github.event.repository.fork == true && github.ref == 'refs/heads/chore/homebrew-ci-validation'
+    # Internal fork PRs exercise the integrity check without merging.
+    if: >-
+      (github.event_name == 'pull_request' && github.event.repository.fork &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.base_ref == github.event.repository.default_branch) ||
+      (github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
     uses: ./.github/workflows/tap-context.yml
 
   integrity:
