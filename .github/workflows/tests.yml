@@ -75,14 +75,15 @@ jobs:
         env:
           TAP_REPOSITORY: ${{ needs.tap-context.outputs.path }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          TAP_PATH: ${{ steps.set-up-homebrew.outputs.repository-path }}
         run: |
           # TestBot expects a canonical repository name when resolving PR revisions.
           # Keep the actual checkout and Git remote unchanged.
           GITHUB_REPOSITORY="$TAP_REPOSITORY" brew test-bot --tap="$HOMEBREW_TAP_NAME" --only-packages-detect
           # Never accept an empty result for a PR with changed package definitions.
-          git cat-file -e "$BASE_SHA^{commit}"
+          git -C "$TAP_PATH" cat-file -e "$BASE_SHA^{commit}"
           for kind in Formula Casks; do
-            if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- "$kind/*.rb"; then
+            if git -C "$TAP_PATH" diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- "$kind/*.rb"; then
               continue
             else
               test "$?" -eq 1
