@@ -1,0 +1,35 @@
+name: Resolve tap identity
+
+on:
+  workflow_call:
+    outputs:
+      name:
+        value: ${{ jobs.resolve.outputs.name }}
+      path:
+        value: ${{ jobs.resolve.outputs.path }}
+
+permissions: {}
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.identity.outputs.name }}
+      path: ${{ steps.identity.outputs.path }}
+    steps:
+      - name: Derive tap identity
+        id: identity
+        shell: bash -euo pipefail {0}
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          owner="${repository%%/*}"
+          name="${repository#*/}"
+          if [[ "$name" =~ ^homebrew-(.+)$ ]]; then
+            tap="${BASH_REMATCH[1]}"
+          elif [[ "$name" =~ ^(.+)_homebrew-(.+)$ ]]; then
+            tap="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"
+          else
+            echo "::error::Unsupported tap repository name"
+            exit 1
+          fi
+          printf 'name=%s/%s\npath=%s/homebrew-%s\n' "$owner" "$tap" "$owner" "$tap" >> "$GITHUB_OUTPUT"
