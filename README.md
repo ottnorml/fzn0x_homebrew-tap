@@ -68,7 +68,11 @@ Add `--zap` to remove its settings, library and caches as well.
 brew install fzn0x/tap/getman
 ```
 
-This installs the `getman` command on macOS (Apple silicon and Intel) and Linux (x86_64 and ARM64). The desktop app is a separate download from [Getman's releases](https://github.com/fzn0x/getman/releases/latest).
+This installs the `getman` command on macOS (Apple silicon and Intel) and Linux (x86_64 and ARM64). The desktop app is available as a separate cask or from [Getman's releases](https://github.com/fzn0x/getman/releases/latest).
+
+```sh
+brew install --cask fzn0x/tap/getman-desktop
+```
 
 Update it with `brew upgrade getman`, and remove it with `brew uninstall getman`.
 
